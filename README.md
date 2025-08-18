@@ -85,7 +85,7 @@ return data
 attachment; filename="{{ $json.binary.file_name }}.{{ $json.binary.file_extention }}"
 ```
 
-### sort items as origina
+### sort items as original
 ```javascript
 $input.first().json.data.sort((a, b) => a.index - b.index)
 return $input.all()
