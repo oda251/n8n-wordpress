@@ -1,0 +1,71 @@
+services:
+  # By default, n8n uses SQLite to save credentials, past executions, and workflows
+  # DOCS: https://docs.n8n.io/hosting/installation/docker/#using-with-postgresql
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE="<YOUR_TIMEZONE>"
+      - TZ="<YOUR_TIMEZONE>"
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_RUNNERS_ENABLED=true
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - appnet
+
+  wp:
+    image: wordpress
+    ports:
+      - "8080:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp_data:/var/www/html
+    networks:
+      - appnet
+    depends_on:
+      - db
+
+  db:
+    image: mysql
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: wordpress
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - appnet
+
+volumes:
+  n8n_data:
+    driver: local
+    driver_opts:
+      type: none
+      device: n8n
+      o: bind
+    name: n8n_data
+  wp_data:
+    driver: local
+    driver_opts:
+      type: none
+      device: wp
+      o: bind
+    name: wp_data
+  db_data:
+    driver: local
+    driver_opts:
+      type: none
+      device: db
+      o: bind
+    name: db_data
+
+networks:
+  appnet:
+    driver: bridge
