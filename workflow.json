@@ -1,0 +1,463 @@
+{
+  "name": "notion to wordpress",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "event": "pagedUpdatedInDatabase",
+        "databaseId": {
+          "__rl": true,
+          "value": "2530658bbd0d80b5a05ae8fb0da706ec",
+          "mode": "id"
+        }
+      },
+      "type": "n8n-nodes-base.notionTrigger",
+      "typeVersion": 1,
+      "position": [32, 0],
+      "id": "413e8c0c-6716-4106-9e83-3837377fb4fc",
+      "name": "Notion Trigger",
+      "credentials": {
+        "notionApi": {
+          "id": "3fWuyNicI4Gbm6Nw",
+          "name": "oda"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "block",
+        "operation": "getAll",
+        "blockId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "fetchNestedBlocks": true
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [208, 0],
+      "id": "27e08f53-9ff1-442c-ac8a-be42e15e994f",
+      "name": "Get many child blocks",
+      "credentials": {
+        "notionApi": {
+          "id": "3fWuyNicI4Gbm6Nw",
+          "name": "oda"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9225afc8-f30e-4a64-a5c3-8bd03ee7d1e4",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "image",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [480, 0],
+      "id": "b572df89-1430-4794-a81e-9ce4478197e5",
+      "name": "is image",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [1376, 0],
+      "id": "0b3789ef-f145-49ad-9ea8-fbaee6950fed",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [1680, 0],
+      "id": "612ce0cc-94c3-420f-9955-26238c3d4bcf",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, i) => {\n  item.json.index = i\n  return item\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [352, 0],
+      "id": "6be0c6ad-10c6-4f53-863a-74d1c295e6d4",
+      "name": "attach index"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.image.file.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [672, -96],
+      "id": "7f5ccc8c-8051-4b53-b7ad-6b9dc9361919",
+      "name": "download image",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "let data = $input.all()\nconst binary_data = data[0].binary.data\nlet binary_json = {\n  \"file_name\": binary_data.fileName,\n  \"file_extention\": binary_data.fileExtension,\n  \"mime_type\": binary_data.mimeType\n}\ndata[0].json[\"binary\"] = binary_json\nreturn data"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [832, -96],
+      "id": "12b4c776-126f-43a7-bc09-b3a889857cb5",
+      "name": "extract image params"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://wp:80/wp-json/wp/v2/media",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "wordpressApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Disposition",
+              "value": "=attachment; filename=\"{{ $json.binary.file_name }}\""
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [992, -96],
+      "id": "17a5216f-efcc-4468-8e98-ff7e5fc48c30",
+      "name": "upload image to wp",
+      "credentials": {
+        "wordpressApi": {
+          "id": "4rTWSIlAUuHXcQEO",
+          "name": "Wordpress account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3df2a524-2c76-43eb-8fb8-a0afd4dcffcb",
+              "name": "url",
+              "value": "={{ $json.guid.raw }}",
+              "type": "string"
+            },
+            {
+              "id": "b6d2dea8-8c86-4ec5-a0b0-a8e12c383953",
+              "name": "width",
+              "value": "={{ $json.media_details.width }}",
+              "type": "number"
+            },
+            {
+              "id": "381d531b-914f-43bb-8e56-b771680df830",
+              "name": "height",
+              "value": "={{ $json.media_details.height }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1168, -96],
+      "id": "228d0e96-cc78-4b44-81a7-cca5ba0e6b1a",
+      "name": "extract params"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "059dcfbb-12fd-47b8-81be-e1ea668cbdc3",
+              "name": "index",
+              "value": "={{ $('attach index').item.json.index }}",
+              "type": "number"
+            },
+            {
+              "id": "41b7d710-4573-4397-89e0-e62566e6d2d8",
+              "name": "type",
+              "value": "={{ $('Get many child blocks').item.json.type }}",
+              "type": "string"
+            },
+            {
+              "id": "2303a000-fbeb-452f-ba3c-a6af6309c2ef",
+              "name": "content",
+              "value": "={{ $('Get many child blocks').item.json.content }}",
+              "type": "string"
+            },
+            {
+              "id": "df00ccbe-5ea7-4b61-9e83-1b40b1014b3e",
+              "name": "url",
+              "value": "={{ $json.url }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1520, 0],
+      "id": "bf48a06d-cd28-4af4-a3eb-33e7f9e2a806",
+      "name": "normalize params"
+    },
+    {
+      "parameters": {
+        "jsCode": "$input.first().json.data.sort((a, b) => a.index - b.index)\nreturn $input.all()"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1824, 0],
+      "id": "d98d1947-5998-463e-ad83-6787e41017c8",
+      "name": "sort items as original"
+    },
+    {
+      "parameters": {
+        "title": "={{ $('Notion Trigger').item.json.Name }}",
+        "additionalFields": {
+          "content": "=<pre class=\"wp-block-code\"><code>console.log('Hello World!');</code></pre>"
+        }
+      },
+      "type": "n8n-nodes-base.wordpress",
+      "typeVersion": 1,
+      "position": [2512, 0],
+      "id": "43023bfb-eee2-4762-a8c8-112ec0470ef1",
+      "name": "Create a post",
+      "credentials": {
+        "wordpressApi": {
+          "id": "4rTWSIlAUuHXcQEO",
+          "name": "Wordpress account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "I provide you with JSON data. it represents a notion page. Please convert it to HTML to post WORDPRESS article. Reply only with content.\ndata scheme is like below. If the type is \"image\", insert the url.\n{\n  \"index\"\n  \"type\"\n  \"content\"\n  \"url\"\n}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [2032, 0],
+      "id": "ef1c3378-6c1b-4f6a-b9c9-b8805d8fe401",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "dpsSQIlae41TdFM1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Notion Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many child blocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many child blocks": {
+      "main": [
+        [
+          {
+            "node": "attach index",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "is image": {
+      "main": [
+        [
+          {
+            "node": "download image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "normalize params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "attach index": {
+      "main": [
+        [
+          {
+            "node": "is image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "download image": {
+      "main": [
+        [
+          {
+            "node": "extract image params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extract image params": {
+      "main": [
+        [
+          {
+            "node": "upload image to wp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "upload image to wp": {
+      "main": [
+        [
+          {
+            "node": "extract params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extract params": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "sort items as original",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "normalize params": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sort items as original": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Create a post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "cb849f62-cec8-4a89-baa8-346deaf73310",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "357c31b5ddbf29a6feb20a03ba8f8ad93dcdff1759e8c8ca73ea0e3e1fd15c28"
+  },
+  "id": "3UH7BIiGURGkgxLl",
+  "tags": []
+}
